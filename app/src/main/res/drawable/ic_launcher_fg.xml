@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Ear-like arc with a beam: simple placeholder mark -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="6"
+        android:strokeLineCap="round" android:pathData="M42,70 C30,62 32,38 52,36 C70,34 76,52 66,60 C60,65 58,70 58,74" />
+    <path android:fillColor="#FFFFFF" android:pathData="M64,44 L86,34 L86,40 L66,48 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M66,52 L88,50 L88,56 L66,56 Z" />
+</vector>

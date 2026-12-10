@@ -1,0 +1,13 @@
+case           SI-SDR in  RNNoise     DFN3 | STOI in    RN  DFN3 | lagRN lagDF
+fan_0dB              0.0      1.4      9.5 |    0.90  0.73  0.93 |     0     0
+fan_5dB              5.0      1.0     12.3 |    0.92  0.69  0.94 |     0     0
+keyboard_0dB        -0.0     11.8     13.4 |    0.86  0.92  0.93 |     0     0
+keyboard_5dB         5.0     13.9     16.7 |    0.93  0.95  0.95 |     0     0
+pink_0dB            -0.0      8.7      9.6 |    0.83  0.87  0.90 |     0     0
+pink_5dB             5.0     11.7     13.2 |    0.91  0.91  0.94 |     0     0
+traffic_0dB         -0.0     10.3     16.5 |    0.94  0.93  0.96 |     0     0
+traffic_5dB          5.0     -1.7     19.4 |    0.97  0.53  0.97 |     0     0
+white_0dB            0.0     10.8     12.8 |    0.90  0.91  0.93 |     0     0
+white_5dB            5.0     13.3     15.8 |    0.96  0.95  0.96 |     0     0
+mean SI-SDR gain: RNNoise +5.6 dB, DFN3 +11.4 dB
+mean STOI: in 0.913 RN 0.839 DFN3 0.942
