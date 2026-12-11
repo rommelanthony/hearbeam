@@ -26,7 +26,14 @@ data class Recording(
     val original: File get() = File(dir, "original.wav")
     val enhanced: File get() = File(dir, "enhanced.wav")
     val hasEnhanced: Boolean get() = enhancedEngine != null && enhanced.exists()
+    /** Phase 2 speaker analysis (speakers.json) and the mix of the speakers the user kept. */
+    val speakersJson: File get() = File(dir, "speakers.json")
+    val selectedMix: File get() = File(dir, "selected.wav")
+    fun speakerTrack(index: Int) = File(dir, "speaker_$index.wav")
 }
+
+/** A consenting person's saved voice, used to label them automatically in new recordings. */
+data class VoiceProfile(val id: String, val name: String, val embedding: FloatArray, val createdAt: Long)
 
 /**
  * Local-only storage: audio in the app's private files directory, metadata in SQLite.
@@ -37,10 +44,41 @@ class RecordingRepository(context: Context) {
     private val db = Db(context)
     private val _items = MutableStateFlow<List<Recording>>(emptyList())
     val items: StateFlow<List<Recording>> = _items
+    private val _profiles = MutableStateFlow<List<VoiceProfile>>(emptyList())
+    val profiles: StateFlow<List<VoiceProfile>> = _profiles
 
     init {
         recoverOrphans()
         refresh()
+        refreshProfiles()
+    }
+
+    fun addProfile(name: String, embedding: FloatArray): VoiceProfile {
+        val p = VoiceProfile(UUID.randomUUID().toString(), name.trim().ifEmpty { "Voice" }, embedding, System.currentTimeMillis())
+        val bb = java.nio.ByteBuffer.allocate(embedding.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        embedding.forEach { bb.putFloat(it) }
+        db.writableDatabase.insertOrThrow("voice_profiles", null, ContentValues().apply {
+            put("id", p.id); put("name", p.name); put("embedding", bb.array()); put("created_at", p.createdAt)
+        })
+        refreshProfiles()
+        return p
+    }
+
+    fun deleteProfile(id: String) {
+        db.writableDatabase.delete("voice_profiles", "id=?", arrayOf(id))
+        refreshProfiles()
+    }
+
+    private fun refreshProfiles() {
+        val list = mutableListOf<VoiceProfile>()
+        db.readableDatabase.rawQuery("SELECT id,name,embedding,created_at FROM voice_profiles ORDER BY name", null).use { c ->
+            while (c.moveToNext()) {
+                val bb = java.nio.ByteBuffer.wrap(c.getBlob(2)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                val e = FloatArray(bb.remaining() / 4) { bb.float }
+                list += VoiceProfile(c.getString(0), c.getString(1), e, c.getLong(3))
+            }
+        }
+        _profiles.value = list
     }
 
     fun newDir(): Pair<String, File> {
@@ -121,7 +159,7 @@ class RecordingRepository(context: Context) {
     @Volatile var activeRecordingId: String? = null
     private fun isActive(id: String) = activeRecordingId == id
 
-    private class Db(ctx: Context) : SQLiteOpenHelper(ctx, "hearbeam.db", null, 1) {
+    private class Db(ctx: Context) : SQLiteOpenHelper(ctx, "hearbeam.db", null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """CREATE TABLE recordings(
@@ -129,7 +167,13 @@ class RecordingRepository(context: Context) {
                     duration_ms INTEGER NOT NULL, source TEXT NOT NULL,
                     enhanced_engine TEXT, enhanced_level TEXT)""",
             )
+            createProfiles(db)
         }
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion < 2) createProfiles(db)
+        }
+        private fun createProfiles(db: SQLiteDatabase) = db.execSQL(
+            "CREATE TABLE IF NOT EXISTS voice_profiles(id TEXT PRIMARY KEY, name TEXT NOT NULL, embedding BLOB NOT NULL, created_at INTEGER NOT NULL)",
+        )
     }
 }

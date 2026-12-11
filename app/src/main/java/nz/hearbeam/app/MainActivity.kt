@@ -19,6 +19,7 @@ import nz.hearbeam.app.ui.HomeScreen
 import nz.hearbeam.app.ui.MainViewModel
 import nz.hearbeam.app.ui.RecordScreen
 import nz.hearbeam.app.ui.Screen
+import nz.hearbeam.app.ui.VoicesScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     )
                     Screen.Record -> RecordScreen(vm = vm, state = rec)
                     is Screen.Detail -> DetailScreen(vm = vm, id = screen.id)
+                    Screen.Voices -> VoicesScreen(vm = vm)
                 }
             }
         }
