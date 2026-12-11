@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,7 +59,10 @@ fun HomeScreen(vm: MainViewModel, recordingActive: Boolean, onRecord: () -> Unit
         topBar = {
             TopAppBar(
                 title = { Text("HearBeam") },
-                actions = { IconButton(onClick = { about = true }) { Icon(Icons.Default.Info, "About and licences") } },
+                actions = {
+                    IconButton(onClick = { vm.go(Screen.Voices) }) { Icon(Icons.Default.RecordVoiceOver, "Voice profiles") }
+                    IconButton(onClick = { about = true }) { Icon(Icons.Default.Info, "About and licences") }
+                },
             )
         },
         snackbarHost = { MessageHost(vm) },
@@ -103,6 +107,7 @@ fun HomeScreen(vm: MainViewModel, recordingActive: Boolean, onRecord: () -> Unit
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
+                            if (r.speakersJson.exists()) Icon(Icons.Default.RecordVoiceOver, "Speakers found", tint = MaterialTheme.colorScheme.primary)
                             if (r.hasEnhanced) Icon(Icons.Default.AutoAwesome, "Enhanced", tint = MaterialTheme.colorScheme.secondary)
                         }
                     }

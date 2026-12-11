@@ -68,22 +68,33 @@ fun DetailScreen(vm: MainViewModel, id: String) {
     val ps by vm.player.state.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
     val level by vm.level.collectAsStateWithLifecycle()
+    val analysisPair by vm.analysis.collectAsStateWithLifecycle()
+    val analysis = analysisPair?.takeIf { it.first == id }?.second
     val ctx = LocalContext.current
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    var exportEnhanced by remember { mutableStateOf(true) }
+    var exportFile by remember { mutableStateOf<java.io.File?>(null) }
     val busyHere = task?.recordingId == id
     val busy = task != null
 
+    LaunchedEffect(id) { vm.loadAnalysis(id) }
     // (Re)load the player whenever the files change and nothing is processing.
-    LaunchedEffect(id, rec.hasEnhanced, busy) {
-        if (!busy) vm.player.load(rec.original, rec.enhanced, useEnhanced = rec.hasEnhanced)
+    LaunchedEffect(id, rec.hasEnhanced, busy, analysisPair?.first) {
+        if (!busy) {
+            val src = vm.playerSources(rec)
+            vm.player.load(src, when {
+                ABPlayer.SELECTED in src -> ABPlayer.SELECTED
+                ABPlayer.ENHANCED in src -> ABPlayer.ENHANCED
+                else -> ABPlayer.ORIGINAL
+            })
+        }
     }
     LaunchedEffect(ps.playing) { while (ps.playing) { vm.player.tick(); delay(200) } }
     DisposableEffect(Unit) { onDispose { vm.player.release() } }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
-        if (uri != null) vm.exportTo(if (exportEnhanced) rec.enhanced else rec.original, uri)
+        val f = exportFile
+        if (uri != null && f != null) vm.exportTo(f, uri)
     }
 
     Scaffold(
@@ -104,14 +115,22 @@ fun DetailScreen(vm: MainViewModel, id: String) {
             Text("Listen and compare", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = !ps.enhanced, onClick = { vm.player.setEnhanced(false) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2), enabled = !busyHere,
-                ) { Text("Original") }
-                SegmentedButton(
-                    selected = ps.enhanced, onClick = { vm.player.setEnhanced(true) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2), enabled = rec.hasEnhanced && !busyHere,
-                ) { Text("Enhanced") }
+                val opts = buildList {
+                    add(ABPlayer.ORIGINAL to "Original")
+                    if (rec.hasEnhanced) add(ABPlayer.ENHANCED to "Enhanced")
+                    if (vm.player.has(ABPlayer.SELECTED) || analysis?.mixUpToDate == true) add(ABPlayer.SELECTED to "Speakers")
+                }
+                opts.forEachIndexed { i, (key, label) ->
+                    SegmentedButton(
+                        selected = ps.source == key, onClick = { vm.player.select(key) },
+                        shape = SegmentedButtonDefaults.itemShape(i, opts.size), enabled = !busyHere,
+                    ) { Text(label) }
+                }
+            }
+            if (ps.source.startsWith("speaker:")) {
+                val idx = ps.source.removePrefix("speaker:").toIntOrNull()
+                val name = analysis?.speakers?.firstOrNull { it.index == idx }?.label ?: "one speaker"
+                Text("Playing only $name", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
             }
             if (rec.hasEnhanced) {
                 Text(
@@ -170,6 +189,13 @@ fun DetailScreen(vm: MainViewModel, id: String) {
 
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
 
+            // ---- Speakers (Phase 2) ----
+            SpeakersSection(vm, rec, analysis, busy, busyHere, playing = ps.source,
+                onExport = { f, name -> exportFile = f; exporter.launch(name) },
+                onShare = { f, name -> ctx.startActivity(vm.shareFile(f, name)) })
+
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
+
             // ---- Export ----
             Text("Export (WAV)", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
@@ -177,7 +203,7 @@ fun DetailScreen(vm: MainViewModel, id: String) {
                 val enabled = !busyHere && (!enh || rec.hasEnhanced)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                     OutlinedButton(
-                        onClick = { exportEnhanced = enh; exporter.launch(vm.exportName(rec, enh)) },
+                        onClick = { exportFile = if (enh) rec.enhanced else rec.original; exporter.launch(vm.exportName(rec, enh)) },
                         enabled = enabled, modifier = Modifier.weight(1f),
                     ) { Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(6.dp)); Text(if (enh) "Save enhanced" else "Save original") }
                     OutlinedButton(

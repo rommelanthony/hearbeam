@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -20,7 +22,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0-mvp"
-        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=none") } }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DANDROID_STL=none",
+                    "-DSHERPA_LIBS=" + layout.buildDirectory.dir("sherpaJniLibs").get().asFile.absolutePath,
+                )
+            }
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -41,8 +50,9 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs"))
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("sherpaJniLibs"))
     // The DeepFilterNet3 model ships as assets/models/deepfilternet3.tgz (.tgz so AAPT doesn't gunzip it).
-    androidResources { noCompress += "tgz" }
+    androidResources { noCompress += listOf("tgz", "onnx") }
     splits {
         abi {
             isEnable = true
@@ -91,7 +101,38 @@ val cargoBuild = tasks.register("cargoBuildHbdf") {
         }
     }
 }
-tasks.named("preBuild") { dependsOn(cargoBuild) }
+// ---- sherpa-onnx (speaker diarisation) prebuilt Android libraries, pinned by SHA-256 ----
+val sherpaVersion = "2.0.4"
+val sherpaSha256 = "f173fd0253aba5a2258816a72dc2789e34f9a7ac27d29994e347adb9bdfe7305"
+val sherpaLibs = tasks.register("fetchSherpaOnnx") {
+    group = "build"
+    description = "Downloads sherpa-onnx $sherpaVersion Android JNI libraries (Apache-2.0)."
+    val outRoot = layout.buildDirectory.dir("sherpaJniLibs")
+    val cache = layout.buildDirectory.file("downloads/sherpa-onnx-v$sherpaVersion-android.tar.bz2")
+    outputs.dir(outRoot)
+    doLast {
+        val archive = cache.get().asFile
+        fun sha(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        if (!archive.exists() || sha(archive) != sherpaSha256) {
+            archive.parentFile.mkdirs()
+            val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-v$sherpaVersion-android.tar.bz2"
+            logger.lifecycle("Downloading $url")
+            URI(url).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+            check(sha(archive) == sherpaSha256) { "sherpa-onnx archive checksum mismatch" }
+        }
+        val tmp = temporaryDir.resolve("x").apply { deleteRecursively(); mkdirs() }
+        providers.exec { commandLine("tar", "xjf", archive.absolutePath, "-C", tmp.absolutePath) }.result.get().assertNormalExitValue()
+        listOf("arm64-v8a", "x86_64").forEach { abi ->
+            val dest = outRoot.get().dir(abi).asFile.apply { mkdirs() }
+            listOf("libsherpa-onnx-jni.so", "libonnxruntime.so").forEach { so ->
+                tmp.resolve("jniLibs/$abi/$so").copyTo(dest.resolve(so), overwrite = true)
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(cargoBuild, sherpaLibs) }
+tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
+    .configureEach { dependsOn(sherpaLibs) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
@@ -108,4 +149,5 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

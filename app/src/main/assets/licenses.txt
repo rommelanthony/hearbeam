@@ -54,3 +54,13 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+== Phase 2: speaker detection and separation ==
+sherpa-onnx v2.0.4 (k2-fsa) — Apache License 2.0. https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime 1.28 (Microsoft) — MIT License.
+pyannote/segmentation-3.0 (CNRS, via sherpa-onnx) — MIT License.
+CAM++ speaker embedding, iic/speech_campplus_sv_en_voxceleb_16k (3D-Speaker, Alibaba) — Apache License 2.0.
+  Trained on VoxCeleb (CC BY 4.0). Quantised to int8 by HearBeam.
+SepFormer, speechbrain/sepformer-libri2mix (SpeechBrain) — Apache License 2.0.
+  Trained on LibriMix (CC BY 4.0). Exported to ONNX and quantised to int8 by HearBeam.
+Full Apache-2.0 text: https://www.apache.org/licenses/LICENSE-2.0

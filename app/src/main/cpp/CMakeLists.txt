@@ -14,3 +14,12 @@ target_compile_definitions(hearbeam_rnnoise PRIVATE DISABLE_DEBUG_FLOAT)
 target_compile_options(hearbeam_rnnoise PRIVATE -O2 -Wno-\#warnings)
 target_link_options(hearbeam_rnnoise PRIVATE -Wl,-z,max-page-size=16384)
 target_link_libraries(hearbeam_rnnoise m log)
+
+# ---- Speech separation (SepFormer via ONNX Runtime C API; links sherpa-onnx's libonnxruntime.so) ----
+add_library(onnxruntime SHARED IMPORTED)
+set_target_properties(onnxruntime PROPERTIES IMPORTED_LOCATION ${SHERPA_LIBS}/${ANDROID_ABI}/libonnxruntime.so)
+add_library(hearbeam_sep SHARED hb_sep.c hb_sep_jni.c)
+target_include_directories(hearbeam_sep PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(hearbeam_sep PRIVATE -O2)
+target_link_options(hearbeam_sep PRIVATE -Wl,-z,max-page-size=16384)
+target_link_libraries(hearbeam_sep onnxruntime log)
